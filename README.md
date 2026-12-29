@@ -1,4 +1,4 @@
-# Sextant Calibration
+# Sextant: Calibration
 
 Works out how far each Bluetooth proxy reads long or short, and corrects it, for
 [Sextant](https://github.com/davidcoulson/sextant), which shows where people,
@@ -11,7 +11,7 @@ works out one correction per proxy.
 ## What it needs
 
 - Sextant 2026.12.25.3 or later, installed and set up. If it is missing or too
-  old, Sextant Calibration waits and Repairs says what to do.
+  old, Sextant: Calibration waits and Repairs says what to do.
 - Home Assistant 2026.10.0 or later.
 - At least three proxies on a floor, placed on Sextant's plan where they
   really are, that send a beacon and hear each other.
@@ -22,7 +22,7 @@ works out one correction per proxy.
    `https://github.com/davidcoulson/sextant-calibration` as a custom
    repository of the type Integration, and download it.
 2. Restart Home Assistant.
-3. Under Settings > Devices & services, add **Sextant Calibration**. There is
+3. Under Settings > Devices & services, add **Sextant: Calibration**. There is
    nothing to fill in.
 4. Refresh the browser.
 
@@ -92,7 +92,7 @@ working:
 
 ## Load an update without a restart
 
-An update comes out after a Sextant release that changed Sextant Calibration,
+An update comes out after a Sextant release that changed Sextant: Calibration,
 and has that release's version number.
 
 After downloading an update, run this action (admins only), then refresh the
@@ -116,7 +116,7 @@ measuring new ones stops.
 
 To remove it:
 
-1. Under Settings > Devices & services, delete the **Sextant Calibration**
+1. Under Settings > Devices & services, delete the **Sextant: Calibration**
    entry. That gives the sensor back to Sextant, with its history. Sextant
    then calibrates by itself again, as before the add-on, with the readings
    collected so far, and goes on in auto if auto was on. A later Sextant
@@ -129,7 +129,7 @@ before you delete the entry. Deleted without the files, the sensor loses the nam
 and area you gave it.
 
 If it fails to start, or its files were deleted while its entry is still there,
-Sextant says "Sextant Calibration is not running" in Repairs. The repair clears
+Sextant says "Sextant: Calibration is not running" in Repairs. The repair clears
 itself when it runs again.
 
 ## Problems and source

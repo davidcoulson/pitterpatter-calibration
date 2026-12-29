@@ -1,6 +1,6 @@
 {
   "domain": "sextant_calibration",
-  "name": "Sextant Calibration",
+  "name": "Sextant: Calibration",
   "after_dependencies": [
     "sextant"
   ],
@@ -20,5 +20,5 @@
     "numpy>=1.26.4"
   ],
   "single_config_entry": true,
-  "version": "2026.12.26.1"
+  "version": "2026.12.29.3"
 }

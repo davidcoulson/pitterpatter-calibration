@@ -15,7 +15,7 @@ export function register(mine) {
     const at = tabs.findIndex((t) => t?.id === mine.id);
     at < 0 ? tabs.push(mine) : (tabs[at] = mine);
     window.dispatchEvent(new Event("sextant-addons"));
-  } catch (err) { console.warn("Sextant Calibration: could not offer its tab", err); }
+  } catch (err) { console.warn("Sextant: Calibration: could not offer its tab", err); }
 }
 
 /** Whether a floor's result would not help: the self-test says this solve would not place the floor's proxies better

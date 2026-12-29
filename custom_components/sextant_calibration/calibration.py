@@ -84,9 +84,10 @@ class SampleWindow:
     list(). Trimming moves at most a few KB per append.
     """
 
-    __slots__ = ("_buf", "maxlen")
+    __slots__ = ("_buf", "maxlen", "at")
 
-    def __init__(self, values=(), maxlen=SAMPLES_MAXLEN):
+    def __init__(self, values=(), maxlen=SAMPLES_MAXLEN, at=None):
+        self.at = time.time() if at is None else at   # when the pair was last heard
         self.maxlen = int(maxlen)
         self._buf = array("d", values)
         self._trim()
@@ -184,9 +185,20 @@ def _solved(cal: dict, result: dict, version: int | None) -> None:
         cal["appliable"][floor] = version
 
 
+def _drop_old(cal: dict) -> None:
+    """Forget the pairs not heard within STATE_MAX_AGE; a time in the future is as old, but for a clock put right a little."""
+    if cal.get("mode") == "manual" and cal.get("state") == "sampling":
+        return   # all its own readings, and a clock set back must not cost them
+    now, samples = time.time(), cal.get("samples") or {}
+    for pair in [pair for pair, window in samples.items() if not -60 <= now - window.at <= STATE_MAX_AGE]:
+        del samples[pair]
+
+
 def window(hass) -> dict[str, list[float]]:
     """The samples as copies, for the core's range_window_source."""
-    return {pair: list(values) for pair, values in get_state(hass)["samples"].items()}
+    cal = get_state(hass)
+    _drop_old(cal)
+    return {pair: list(values) for pair, values in cal["samples"].items()}
 
 
 async def save(hass, held: dict | None = None) -> None:
@@ -202,10 +214,13 @@ async def save(hass, held: dict | None = None) -> None:
     # Never a new, empty one over the saved window.
     if cal is None or (held is not None and cal is not held):
         return
+    _drop_old(cal)
     # Copies, taken together here on the event loop: the state goes on changing while this waits. Only the tails are
     # copied here (milliseconds); rounding every reading took 0.4 s for 118 proxies, so that is done off the loop.
     frozen = {
-        "saved_at": time.time(),
+        # The newest sample's time, not the save's: all that the published version and the core's copy go by.
+        "saved_at": max((window.at for window in cal["samples"].values()), default=time.time()),
+        "sampled_at": {key: window.at for key, window in cal["samples"].items()},
         "results": {floor: dict(result) for floor, result in cal["results"].items()},
         "applied": {floor: dict(factors) for floor, factors in cal["applied"].items()},
         "samples": {key: values[-STATE_SAMPLES_PER_PAIR:] for key, values in cal["samples"].items()},
@@ -245,19 +260,20 @@ async def restore(hass) -> None:
     if isinstance(payload.get("applied"), dict):
         cal["applied"] = payload["applied"]
 
-    saved_at = payload.get("saved_at")
-    fresh = isinstance(saved_at, (int, float)) and time.time() - saved_at <= STATE_MAX_AGE
-    if fresh and isinstance(payload.get("samples"), dict):
-        for key, values in payload["samples"].items():
-            if isinstance(values, list):
-                cal["samples"][key] = SampleWindow(
-                    float(v) for v in values if isinstance(v, (int, float))
-                )
+    saved_at, times = payload.get("saved_at"), payload.get("sampled_at")
+    saved = payload.get("samples")
+    saved = saved if isinstance(saved, dict) else {}
+    for key, values in saved.items():
+        # The published version wrote no time per pair, and the time of the save: the best there is.
+        at = times.get(key) if isinstance(times, dict) else saved_at
+        if isinstance(values, list) and isinstance(at, (int, float)):
+            cal["samples"][key] = SampleWindow((float(v) for v in values if isinstance(v, (int, float))), at=at)
+    _drop_old(cal)
     _LOGGER.info(
-        "Restored calibration state (%d floor results, %d sample pairs%s)",
+        "Restored calibration state (%d floor results, %d sample pairs, %d too old — dropped)",
         len(cal["results"]),
         len(cal["samples"]),
-        "" if fresh else ", window too old — dropped",
+        len(saved) - len(cal["samples"]),
     )
 
 
@@ -287,13 +303,15 @@ async def round_once(hass, cal: dict) -> str | None:
         # Only the dump can fail: retried at the dump's slower pace too.
         cal["sample_attempt"] = "dump"
         raise
+    _drop_old(cal)   # before appending: a proxy back after days starts a new window
     receivers = cal["receivers"]
     for pair, distances in ranges["pairs"].items():
         tx, rx = pair.split("|", 1)
-        if tx in receivers and rx in receivers:
+        if distances and tx in receivers and rx in receivers:
             samples = cal["samples"].setdefault(pair, SampleWindow())
             for distance in distances:
                 samples.append(distance)
+            samples.at = time.time()
     now = time.time()
     cal.setdefault("matched_placed", {}).update({slug: now for slug in ranges["matched"] if slug in receivers})
     cal["sample_attempt"] = cal["sample_source"] = ranges["source"]
@@ -329,6 +347,7 @@ def solve_snapshot(cal: dict) -> dict:
     the two structures it reads is cheap next to the solve and removes the race
     entirely - the same discipline run_selftest already uses.
     """
+    _drop_old(cal)
     return {
         "samples": {k: list(v) for k, v in (cal.get("samples") or {}).items()},
         "receivers": dict(cal.get("receivers") or {}),
@@ -943,6 +962,7 @@ async def _set_auto(hass, cal: dict, enabled: bool) -> None:
         _next_run(cal)
         # Deliberately keeps cal["samples"]: a restored or still-warm window
         # means the first solve after enabling has history to work with.
+        _drop_old(cal)
         cal.update(
             {
                 "state": "sampling",
@@ -1056,6 +1076,7 @@ async def reset(hass, floor: str | None) -> int:
 
 
 def status(cal: dict) -> dict:
+    _drop_old(cal)
     pair_counts = {key: len(values) for key, values in cal["samples"].items()}
     payload = {
         "state": cal["state"],
