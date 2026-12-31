@@ -1,7 +1,7 @@
-"""Sextant: Calibration, an add-on to Sextant.
+"""PitterPatter: Calibration, an add-on to PitterPatter.
 
-It imports nothing from Sextant: it asks the object in hass.data["sextant"]["api"], fetched anew each time,
-so a reload of Sextant's code never leaves it holding the old one.
+It imports nothing from PitterPatter: it asks the object in hass.data["pitterpatter"]["api"], fetched anew each time,
+so a reload of PitterPatter's code never leaves it holding the old one.
 """
 import asyncio
 import json
@@ -16,7 +16,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from . import handover, requires, resources
-from .const import DOMAIN, INTERFACES, MIN_SEXTANT, PARENT, PARENT_NAME, PARENT_URL
+from .const import DOMAIN, INTERFACES, MIN_PITTERPATTER, PARENT, PARENT_NAME, PARENT_URL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -28,13 +28,13 @@ _HALFWAY = (ConfigEntryState.SETUP_IN_PROGRESS, ConfigEntryState.UNLOAD_IN_PROGR
 
 
 def core(hass):
-    """Sextant's interface while it is set up, else None."""
+    """PitterPatter's interface while it is set up, else None."""
     return (hass.data.get(PARENT) or {}).get("api")
 
 
 from . import calibration  # noqa: E402 - it imports core; here, as a first import in a coroutine blocks the event loop
 
-# What Sextant's five services do here. It has checked the caller and the fields.
+# What PitterPatter's five services do here. It has checked the caller and the fields.
 _SERVICES = {
     "start_calibration": lambda hass, data: calibration.start(hass, data["floor"], data.get("duration")),
     "cancel_calibration": lambda hass, data: calibration.cancel(hass),
@@ -49,26 +49,26 @@ def _parent_entries(hass) -> list:
 
 
 async def check_parent(hass) -> bool:
-    """Whether a Sextant this add-on can use is running; when not, Repairs says what to do about it."""
+    """Whether a PitterPatter this add-on can use is running; when not, Repairs says what to do about it."""
     # Read first, so nothing changes between the verdict and what the caller does with it.
     on_disk = await hass.async_add_executor_job(
         requires.read_manifest_version, hass.config.path(f"custom_components/{PARENT}/manifest.json"))
     entries, api = _parent_entries(hass), core(hass)
     if not entries:
         state = "missing"
-    # By its state, not the flag "sextant_reloading": that is still set when hot_reload fires.
+    # By its state, not the flag "pitterpatter_reloading": that is still set when hot_reload fires.
     elif not any(entry.state is ConfigEntryState.LOADED for entry in entries):
         return False   # starting, or failed, which Home Assistant shows itself: the notice stays as it is
     elif api is not None and api.interface > max(INTERFACES):
         state = "too_new"
-    elif api is None or api.interface not in INTERFACES or requires.verdict(True, api.release, MIN_SEXTANT) != "ok":
+    elif api is None or api.interface not in INTERFACES or requires.verdict(True, api.release, MIN_PITTERPATTER) != "ok":
         have = requires.parse_version(on_disk)
         # The update is there but the old code still runs: updating again would not help.
-        state = "not_loaded" if have is not None and have >= requires.parse_version(MIN_SEXTANT) else "too_old"
+        state = "not_loaded" if have is not None and have >= requires.parse_version(MIN_PITTERPATTER) else "too_old"
     else:
         state = "ok"
     return requires.report(hass, domain=DOMAIN, needs=PARENT, name=PARENT_NAME, url=PARENT_URL, state=state,
-                           installed=on_disk if api is None else api.release, minimum=MIN_SEXTANT)
+                           installed=on_disk if api is None else api.release, minimum=MIN_PITTERPATTER)
 
 
 def _clear_marketplace_restart(hass) -> None:
@@ -81,7 +81,7 @@ def _clear_marketplace_restart(hass) -> None:
 
 
 def _register(hass, api, cal: dict, entry) -> None:
-    """Answer Sextant's calibration commands and services, and give its self-test the window."""
+    """Answer PitterPatter's calibration commands and services, and give its self-test the window."""
     def keep(remove) -> None:
         # At once, in the state: an unload calls them early, and one the core refuses leaves the earlier ones to take back.
         cal.setdefault("removers", []).append(remove)
@@ -103,8 +103,8 @@ def _register(hass, api, cal: dict, entry) -> None:
                 raise HomeAssistantError(str(err)) from err
         return handler
 
-    keep(api.register_command("sextant/calibration/status", status))
-    keep(api.register_command("sextant/calibration/action", action))
+    keep(api.register_command("pitterpatter/calibration/status", status))
+    keep(api.register_command("pitterpatter/calibration/action", action))
     for name, run in _SERVICES.items():
         keep(api.register_service(name, service(run)))
     keep(api.range_window_source(lambda: calibration.window(hass)))
@@ -130,7 +130,7 @@ async def _resume_auto(hass, entry) -> None:
         wait()
     try:
         proxies = api.proxies()
-        if not proxies["version"]:   # at a restart Sextant reads its layout once Home Assistant has started
+        if not proxies["version"]:   # at a restart PitterPatter reads its layout once Home Assistant has started
             @callback
             def after_cycle() -> None:
                 if (there := core(hass)) is not None and there.proxies()["version"]:
@@ -149,9 +149,10 @@ async def _resume_auto(hass, entry) -> None:
 
 
 async def async_setup_entry(hass, entry) -> bool:
-    """Set up, or wait for Sextant: Home Assistant tries again by itself."""
+    """Set up, or wait for PitterPatter: Home Assistant tries again by itself."""
     if not await check_parent(hass):
-        raise ConfigEntryNotReady("Waiting for a Sextant that this version can use; if Sextant is running, see Repairs")
+        raise ConfigEntryNotReady("Waiting for a PitterPatter that this version can use; if PitterPatter is running, see Repairs")
+    await hass.data["pitterpatter"]["api"].take_over(DOMAIN, entry)   # an install from before the rename: its entry's devices and entities
     _clear_marketplace_restart(hass)
 
     async def _check_again() -> None:
@@ -164,7 +165,7 @@ async def async_setup_entry(hass, entry) -> bool:
     @callback
     def _on_entry_change(change, changed) -> None:
         """Any integration's config entry was added, removed or changed state."""
-        # An ordinary reload of Sextant passes through these states; a disabled one stays there.
+        # An ordinary reload of PitterPatter passes through these states; a disabled one stays there.
         if changed.domain == PARENT and (change is not ConfigEntryChange.UPDATED or changed.disabled_by
                                          or changed.state not in (ConfigEntryState.NOT_LOADED, *_HALFWAY)):
             entry.async_create_background_task(hass, _check_again(), f"{DOMAIN} check {PARENT}")
@@ -176,12 +177,12 @@ async def async_setup_entry(hass, entry) -> bool:
 
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, _on_entry_change))
     entry.async_on_unload(hass.bus.async_listen("hot_reload", _on_hot_reload))
-    # After the listeners, so a change of Sextant while this waits is not missed.
+    # After the listeners, so a change of PitterPatter while this waits is not missed.
     try:
         await handover.take_over(hass, entry)
     # The next try goes on from here, but a removal that failed raises its first error again until a restart.
     except Exception as err:  # noqa: BLE001 - whatever stopped it, setup waits
-        raise ConfigEntryNotReady(f"Could not take the calibrating sensor over from Sextant: {err}") from err
+        raise ConfigEntryNotReady(f"Could not take the calibrating sensor over from PitterPatter: {err}") from err
 
     @callback
     def _on_layout_changed(event) -> None:
@@ -198,9 +199,9 @@ async def async_setup_entry(hass, entry) -> bool:
         await calibration.restore(hass)
         api = core(hass)
         if api is None or api.interface not in INTERFACES:   # gone, or another one, while this waited
-            raise ConfigEntryNotReady("Waiting for Sextant")
+            raise ConfigEntryNotReady("Waiting for PitterPatter")
         _register(hass, api, cal, entry)
-        entry.async_on_unload(hass.bus.async_listen("sextant_layout_changed", _on_layout_changed))
+        entry.async_on_unload(hass.bus.async_listen("pitterpatter_layout_changed", _on_layout_changed))
         entry.async_on_unload(hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, _on_stop))
         entry.runtime_data = None   # what binary_sensor.py says of its own setup, not what it said the time before
         await resources.async_load(hass, entry, _CODE_VERSION)

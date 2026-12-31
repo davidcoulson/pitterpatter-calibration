@@ -3,7 +3,7 @@
 Each ESPHome probe advertises an iBeacon from the same Bluetooth MAC its
 scanner uses, so every sibling probe ranges it and Bermuda accumulates the
 measurements on the scanner's own device — for all devices, tracked or not.
-Sextant reads them there, a round at a time (proxy_ranges in its api.py).
+PitterPatter reads them there, a round at a time (proxy_ranges in its api.py).
 
 Combined with the receivers' known positions on the floor plan (and the
 floor's pixels-per-meter scale) this yields a measured-vs-true matrix over
@@ -48,7 +48,7 @@ MAX_CONSECUTIVE_FAILURES = 6
 AUTO_SAMPLE_INTERVAL = 30  # seconds between sample rounds in continuous mode
 # On stock Bermuda the samples come from its dump_devices service, which
 # serialises every configured device on the event loop (several MB, a good
-# part of a second) - work Sextant cannot move off the loop. Those rounds are
+# part of a second) - work PitterPatter cannot move off the loop. Those rounds are
 # spaced this many times further apart; the solve needs the spread over the
 # window, not the count.
 DUMP_INTERVAL_FACTOR = 4
@@ -141,10 +141,10 @@ def get_state(hass) -> dict:
 
 
 def _api(hass):
-    """Sextant's interface for an action, which cannot do without it."""
+    """PitterPatter's interface for an action, which cannot do without it."""
     api = core(hass)
     if api is None:
-        raise ValueError("Sextant is not running. Try again in a moment.")
+        raise ValueError("PitterPatter is not running. Try again in a moment.")
     return api
 
 
@@ -881,7 +881,7 @@ async def start(hass, floor: str, duration: int | None) -> dict:
 
         proxies = _api(hass).proxies()
         if not proxies["floors"]:
-            raise ValueError("No Sextant data saved yet.")
+            raise ValueError("No PitterPatter data saved yet.")
         name = _find_floor(proxies, floor)
         if name is None:
             raise ValueError(f'No floor named "{floor}".')
@@ -1021,7 +1021,7 @@ async def shutdown(hass) -> None:
             await asyncio.wait_for(lock.acquire(), SHUTDOWN_WAIT)
         except TimeoutError:
             lock = None
-            _LOGGER.warning("An action was still at work in Sextant after %s s; calibration stops without waiting for it",
+            _LOGGER.warning("An action was still at work in PitterPatter after %s s; calibration stops without waiting for it",
                             SHUTDOWN_WAIT)
         try:
             await _stop_task(cal)

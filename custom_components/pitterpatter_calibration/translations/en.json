@@ -1,0 +1,28 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "PitterPatter: Calibration",
+        "description": "Add PitterPatter: Calibration, which works out how far each proxy reads long or short and corrects it. It needs PitterPatter, and there is nothing to fill in."
+      }
+    }
+  },
+  "issues": {
+    "needs_missing": {
+      "title": "PitterPatter: Calibration needs {name}",
+      "description": "{name} is not set up, or it is disabled. Install it from the Marketplace if it is not there yet ([its page on GitHub]({url})), then add or enable it under Settings > Devices & services."
+    },
+    "needs_too_old": {
+      "title": "PitterPatter: Calibration needs a newer {name}",
+      "description": "PitterPatter: Calibration needs {name} {minimum} or later. Update it from the Marketplace ([its page on GitHub]({url})). The version there is now: {installed}"
+    },
+    "needs_not_loaded": {
+      "title": "PitterPatter: Calibration needs a restart",
+      "description": "PitterPatter: Calibration needs {name} {minimum} or later, which is downloaded but not running yet. Restart Home Assistant to load it."
+    },
+    "needs_too_new": {
+      "title": "PitterPatter: Calibration needs an update",
+      "description": "{name} {installed} is newer than this version of PitterPatter: Calibration can work with. Update PitterPatter: Calibration from the Marketplace."
+    }
+  }
+}

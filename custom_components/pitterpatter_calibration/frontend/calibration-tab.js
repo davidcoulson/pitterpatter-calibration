@@ -7,7 +7,7 @@ import { pageState, worse } from "./calibration-model.js";
 
 /** Define the tab's element with the panel's Lit and widgets, once a page: its tag name. */
 export function define({ lit, ui }) {
-  const TAG = "sextant-calibration-tab";
+  const TAG = "pitterpatter-calibration-tab";
   if (customElements.get(TAG)) return TAG;
   const { LitElement, html, css, nothing } = lit;
   const { sharedStyles, widgetStyles, fmtAge, fmtNum, fmtLen, toast, confirmAsync, uiField, uiSwitch, uiButton, proxyName } = ui;
@@ -15,7 +15,7 @@ export function define({ lit, ui }) {
   // Out of this element and the panel's wrapper around it.
   const changed = () => new CustomEvent("layout-changed", { bubbles: true, composed: true });
 
-  class SextantCalibrationTab extends LitElement {
+  class PitterPatterCalibrationTab extends LitElement {
     static properties = {
       hass: { attribute: false },
       data: { attribute: false },
@@ -46,7 +46,7 @@ export function define({ lit, ui }) {
       if (!this.hass) return;
       const n = kept.ask();
       try {
-        const cal = await this.hass.callWS({ type: "sextant/calibration/status" });
+        const cal = await this.hass.callWS({ type: "pitterpatter/calibration/status" });
         if (cal) kept.answer(this, n, cal, true);
       } catch (err) { kept.down(this, n, err?.message || String(err)); }   // refused while the add-on is not running
     }
@@ -59,7 +59,7 @@ export function define({ lit, ui }) {
       kept.busy(this, action);
       let r = null;
       // What it has to say goes through the model: this element can be closed by the time the answer comes.
-      try { r = await this.hass.callWS({ type: "sextant/calibration/action", action, ...extra }); }
+      try { r = await this.hass.callWS({ type: "pitterpatter/calibration/action", action, ...extra }); }
       catch (err) { kept.tell(this, (el) => toast(el, err?.message || String(err), 6000)); }
       kept.idle(this);
       if (r) {
@@ -130,6 +130,6 @@ export function define({ lit, ui }) {
     `];
   }
 
-  customElements.define(TAG, SextantCalibrationTab);
+  customElements.define(TAG, PitterPatterCalibrationTab);
   return TAG;
 }
