@@ -8,8 +8,6 @@ The proxies calibrate each other: every proxy hears the others' beacons at a
 distance known from the floor plan. Calibration collects those readings and
 works out one correction per proxy.
 
-![The Calibration page: a run's per-proxy factors with a before and after error and a warning not to apply a worse solve](https://raw.githubusercontent.com/davidcoulson/pitterpatter/main/img/screenshots/pitterpatter-calibration.png)
-
 PitterPatter applies corrections that are stored, but only PitterPatter: Calibration
 measures new ones. Its samples are also what the proxy self-test and
 `sensor.pitterpatter_position_accuracy` work from, so those have no figures without
@@ -47,9 +45,11 @@ gets a notice in Repairs saying so.
    nothing to fill in.
 4. Refresh the browser.
 
-It adds the **Calibration** page to PitterPatter, under Settings → Expert tools and for
+It adds the **Calibration** page to PitterPatter, under Settings → More tools and for
 administrators, and `binary_sensor.pitterpatter_calibrating`. If PitterPatter made that
-sensor before calibration was an add-on, it takes it over, with its history.
+sensor before calibration was an add-on, it takes it over, with its history. On an
+install that [came from Sextant](https://github.com/davidcoulson/pitterpatter/blob/main/docs/from-sextant.md)
+and already had the sensor, it is still `binary_sensor.sextant_calibrating`, so proxies that follow it need no change.
 
 ## Calibrate
 

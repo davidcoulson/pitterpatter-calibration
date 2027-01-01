@@ -84,15 +84,16 @@ export function define({ lit, ui }) {
       const off = !!this._busy || !!this._down;
       // A status that was refused: said above the last one there was, which stays, with its controls off.
       const down = (page) => (this._down ? html`<div class="row"><span class="pill bad">Calibration is not available: ${this._down}</span></div>${page}` : page);
-      const verdict = (r) => (r?.selftest ? html` <span class="muted small">self-test median: none ${fmtLen(r.selftest.none_m, this.hass, 2)}${r.selftest.current_m != null ? ` · in place ${fmtLen(r.selftest.current_m, this.hass, 2)}` : ""} · this solve ${fmtLen(r.selftest.new_m, this.hass, 2)}${r.selftest.truth ? html`<br>truth marks (${r.selftest.truth.marks}), report only: none ${fmtLen(r.selftest.truth.none_m, this.hass, 2)}${r.selftest.truth.current_m != null ? ` · in place ${fmtLen(r.selftest.truth.current_m, this.hass, 2)}` : ""} · this solve ${fmtLen(r.selftest.truth.new_m, this.hass, 2)}` : nothing}</span>` : nothing);
+      const verdict = (r) => (r?.selftest ? html` <span class="muted small">typical miss (self-test median): none ${fmtLen(r.selftest.none_m, this.hass, 2)}${r.selftest.current_m != null ? ` · in place ${fmtLen(r.selftest.current_m, this.hass, 2)}` : ""} · this solve ${fmtLen(r.selftest.new_m, this.hass, 2)}${r.selftest.truth ? html`<br>truth marks (${r.selftest.truth.marks}), report only: none ${fmtLen(r.selftest.truth.none_m, this.hass, 2)}${r.selftest.truth.current_m != null ? ` · in place ${fmtLen(r.selftest.truth.current_m, this.hass, 2)}` : ""} · this solve ${fmtLen(r.selftest.truth.new_m, this.hass, 2)}` : nothing}</span>` : nothing);
       const decision = (name) => { const d = cal?.auto_decisions?.[name]; return d ? html` <span class="pill ${d.action === "apply" ? "ok" : d.action === "revert" ? "warn" : ""}" title=${d.reason}>auto: ${d.action === "apply" ? "applied" : d.action === "revert" ? "removed its corrections" : "held back"}</span>` : nothing; };
       return html`<div class="page"><div class="cols"><section class="card wide">
         <h3>Proxy calibration <span class="muted small">${floor ? `for ${floor}, picked in the header` : ""}</span></h3>
-        <p class="small muted">Every proxy hears every other proxy's beacon at a known distance; a run collects those readings and solves one range correction per proxy. Apply only when the error factor after is lower than before, otherwise the corrections are absorbing placement error, not radio bias.</p>
+        <p class="small muted">A run works out one range correction per proxy; apply it only if the error goes down.</p>
+        <details class="more"><summary>Learn more</summary><p class="small muted">Every proxy hears every other proxy's beacon at a known distance; a run collects those readings and solves the corrections. Apply only when the error factor after is lower than before, otherwise the corrections are absorbing placement error, not radio bias.</p></details>
         ${down(cal ? html`
           <div class="row">
             <span class="pill ${sampling ? "warn" : cal.mode === "auto" ? "ok" : ""}">${cal.mode === "auto" ? `auto${cal.started_at ? ` · sampling for ${fmtAge(Date.now() / 1000 - cal.started_at)}` : ""}${cal.started_at && !cal.last_solved_at && cal.first_solve_after ? ` · first solve in ${fmtAge(Math.max(0, cal.started_at + cal.first_solve_after - Date.now() / 1000))}` : ""}` : cal.state}${sampling && cal.seconds_left != null ? ` · ${fmtAge(cal.seconds_left)} left` : ""}</span>
-            <span class="muted small">${Object.keys(cal.pair_counts || {}).length} pairs sampled · ${cal.receiver_count} proxies${cal.last_solved_at ? ` · solved ${fmtAge(Date.now() / 1000 - cal.last_solved_at)} ago` : ""}</span>
+            <span class="muted small">${Object.keys(cal.pair_counts || {}).length} proxy pairs sampled · ${cal.receiver_count} proxies${cal.last_solved_at ? ` · solved ${fmtAge(Date.now() / 1000 - cal.last_solved_at)} ago` : ""}</span>
             ${cal.error ? html`<span class="pill bad">${cal.error}</span>` : nothing}
           </div>
           <div class="row">
@@ -110,7 +111,7 @@ export function define({ lit, ui }) {
           </div>
           ${Object.entries(results).map(([name, r]) => html`<details ?open=${kept.isOpen(name, name === floor)} @toggle=${(e) => kept.putRow(name, name === floor, e.target.open)}>
             <summary>${name}: ${r.pairs_used} pairs, error ×${fmtNum(r.error_factor_before, 2)} → ×${fmtNum(r.error_factor_after, 2)}${worse(r) ? html` <span class="pill warn">would not help: do not apply</span>` : nothing}${r.low_confidence?.length ? html` <span class="pill warn">${r.low_confidence.length} low confidence</span>` : nothing}${decision(name)}${verdict(r)}</summary>
-            <div class="wrap"><table><tr><th>Proxy</th><th class="num">Factor</th><th class="num">≈ dB</th></tr>
+            <div class="wrap"><table><tr><th>Proxy</th><th class="num">Correction <span class="muted small">factor</span></th><th class="num">≈ dB</th></tr>
               ${Object.entries(r.receivers || {}).sort((a, b) => Math.abs(b[1] - 1) - Math.abs(a[1] - 1)).map(([slug, f]) => html`<tr><td>${proxyName(this.data, slug)}${(r.low_confidence || []).includes(slug) ? html` <span class="pill warn">low</span>` : nothing}</td><td class="num">${fmtNum(f, 3)}</td><td class="num">${fmtNum(r.rx_bias_db_equident?.[slug], 1)}</td></tr>`)}
             </table></div>
             ${(r.missing_no_data || []).length ? html`<p class="small muted">No samples: ${r.missing_no_data.join(", ")}</p>` : nothing}
