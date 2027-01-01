@@ -185,6 +185,19 @@ def _solved(cal: dict, result: dict, version: int | None) -> None:
         cal["appliable"][floor] = version
 
 
+def floor_renamed(hass, old: str, new: str) -> None:
+    """The solves, and a run under way, go on under the floor's new name."""
+    cal = get_state(hass)
+    for field in ("results", "applied", "auto_decisions", "appliable"):
+        if old in (table := cal.get(field) or {}):
+            table[new] = table.pop(old)
+    held = [cal, *(cal.get("receivers") or {}).values(), cal["results"].get(new), cal["auto_decisions"].get(new)]
+    for row in held:
+        if isinstance(row, dict) and row.get("floor") == old:
+            row["floor"] = new
+    hass.async_create_task(save(hass, cal))
+
+
 def _drop_old(cal: dict) -> None:
     """Forget the pairs not heard within STATE_MAX_AGE; a time in the future is as old, but for a clock put right a little."""
     if cal.get("mode") == "manual" and cal.get("state") == "sampling":

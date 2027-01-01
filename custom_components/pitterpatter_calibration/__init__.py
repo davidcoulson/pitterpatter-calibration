@@ -5,6 +5,7 @@ so a reload of PitterPatter's code never leaves it holding the old one.
 """
 import asyncio
 import json
+import contextlib
 import logging
 from pathlib import Path
 
@@ -108,6 +109,8 @@ def _register(hass, api, cal: dict, entry) -> None:
     for name, run in _SERVICES.items():
         keep(api.register_service(name, service(run)))
     keep(api.range_window_source(lambda: calibration.window(hass)))
+    with contextlib.suppress(ValueError):   # a PitterPatter from before floors could be renamed
+        keep(api.register_hook(DOMAIN, "floor_renamed", lambda old, new: calibration.floor_renamed(hass, old, new)))
 
 
 async def _stop(hass) -> None:
